@@ -50,6 +50,8 @@ Expect more errors on a webcam, in poor light, from the side, or with a hand nea
 python scripts/train.py --run tr --hours 5
 ```
 
+`python scripts/switch.py` opens a small window with one switch: off saves the state and frees the GPU, on continues.
+
 The dataset is not part of this repository.
 
 ## Please use it fairly

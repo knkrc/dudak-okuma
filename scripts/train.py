@@ -2,8 +2,9 @@
 
     python scripts/train.py --run tr --hours 5      # start, or continue where it stopped
 
-Stop it at any time with Ctrl+C or by creating runs/<run>/STOP: the state is
-saved and nothing is lost. A checkpoint is also written every 20 minutes.
+Stop it at any time with scripts/switch.py, Ctrl+C or by creating
+runs/<run>/STOP: the state is saved and nothing is lost. A checkpoint is also
+written every 20 minutes.
 """
 import argparse
 import json
@@ -19,6 +20,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from dudakoku.control import Lock  # noqa: E402
 from dudakoku.data import Batches, Clips, collate, prepare  # noqa: E402
 from dudakoku.decode import greedy  # noqa: E402
 from dudakoku.model import VOCAB_LAYERS, LipReader, load_pretrained  # noqa: E402
@@ -125,6 +127,9 @@ def main():
     run = ROOT / "runs" / args.run
     run.mkdir(parents=True, exist_ok=True)
     last, stop_file = run / "last.pt", run / "STOP"
+    lock = Lock(run)
+    if not lock.acquire(wait=3):
+        sys.exit(f"The run '{args.run}' is already training.")
     stop_file.unlink(missing_ok=True)
     device, dtype = args.device, torch.bfloat16
     stay_awake()
@@ -257,6 +262,8 @@ def main():
             epoch, position = epoch + 1, 0
     checkpoint()
     log("stop", step=step, epoch=round(step / updates_per_epoch, 3), hours=(time.time() - began) / 3600)
+    stop_file.unlink(missing_ok=True)
+    lock.release()
 
 
 if __name__ == "__main__":

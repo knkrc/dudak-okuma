@@ -36,7 +36,7 @@ Webcam'de, az ışıkta, yandan bakınca veya el ağza yakınken hata artar. *p*
 
 ## Türkçe eğitim
 
-`scripts/prepare_tr.py`, [TR-LRS v3](https://github.com/esra98/tr-lipreading) veri setini (Meclis yayınlarından 225 saat) dizinler. `scripts/train.py`, İngilizce modeli 12 GB'lık bir ekran kartında Türkçeye uyarlar; istediğin an durdurup sürdürebilirsin. Veri seti bu depoda yer almaz.
+`scripts/prepare_tr.py`, [TR-LRS v3](https://github.com/esra98/tr-lipreading) veri setini (Meclis yayınlarından 225 saat) dizinler. `scripts/train.py`, İngilizce modeli 12 GB'lık bir ekran kartında Türkçeye uyarlar; istediğin an durdurup sürdürebilirsin. `python scripts/switch.py --lang tr` tek anahtarlı küçük bir pencere açar: kapatınca ilerlemeyi kaydedip ekran kartını boşaltır, açınca kaldığı yerden sürdürür. Veri seti bu depoda yer almaz.
 
 ## Adil kullan
 
