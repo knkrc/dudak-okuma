@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dudak okuma</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 16Q9 6 16 10Q23 6 30 16Q16 30 2 16Z' fill='%23C2365F'/><path d='M5 16Q16 13 27 16Q16 22 5 16Z' fill='%23241529'/></svg>">
+<style>
+@font-face { font-family: Bricolage; src: url(/web/bricolage-latin.woff2) format("woff2"); font-weight: 200 800; }
+@font-face { font-family: Bricolage; src: url(/web/bricolage-latin-ext.woff2) format("woff2"); font-weight: 200 800;
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02AF, U+1E00-1EFF, U+20A0-20C0; }
+:root {
+  --paper: #EAE6EE; --card: #F6F3F8; --ink: #241529; --soft: #6C5C75; --line: #CFC5D6;
+  --lip: #C2365F; --lip-pale: #E7BCCB;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--paper); color: var(--ink); font: 400 15px/1.45 Bricolage, system-ui, sans-serif;
+  height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; font-variant-numeric: tabular-nums; }
+button, select, textarea, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--lip); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 18px 28px 14px; }
+h1 { font-size: 21px; font-weight: 750; letter-spacing: -.02em; margin-right: auto; }
+.choice { display: inline-flex; background: var(--line); border-radius: 99px; padding: 3px; }
+.choice button { border: 0; background: none; padding: 6px 16px; border-radius: 99px; }
+.choice button[aria-pressed=true] { background: var(--card); font-weight: 650; }
+.choice button:disabled { color: var(--soft); opacity: .6; cursor: not-allowed; }
+
+main { display: grid; grid-template-columns: 320px 1fr; gap: 36px; padding: 6px 28px 0; min-height: 0; }
+aside { overflow-y: auto; padding-bottom: 16px; }
+.view { position: relative; aspect-ratio: 4 / 3; background: var(--ink); border-radius: 20px; overflow: hidden; }
+.view video { width: 100%; height: 100%; object-fit: cover; }
+.view video.mirror { transform: scaleX(-1); }
+.view p { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--paper);
+  padding: 24px; }
+figure { position: absolute; right: 10px; bottom: 10px; }
+figure canvas { width: 92px; height: 92px; border-radius: 14px; border: 3px solid var(--card); display: block; }
+.settings { display: grid; gap: 12px; margin-top: 20px; }
+.settings label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings small { display: block; color: var(--soft); font-size: 13px; }
+.settings select { max-width: 190px; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 5px 8px; }
+input[type=checkbox] { appearance: none; width: 38px; height: 22px; border-radius: 99px; background: var(--line);
+  position: relative; flex: none; cursor: pointer; transition: background .15s; }
+input[type=checkbox]::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: var(--card);
+  top: 3px; left: 3px; transition: left .15s; }
+input[type=checkbox]:checked { background: var(--lip); }
+input[type=checkbox]:checked::after { left: 19px; }
+input[type=range] { accent-color: var(--lip); width: 120px; }
+
+section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#past { flex: 1 1 0; overflow-y: auto; display: flex; flex-direction: column; scrollbar-width: thin; }
+#past::before { content: ""; margin-top: auto; }
+.said { font-size: 20px; font-weight: 500; color: var(--soft); padding: 7px 0; max-width: 62ch; }
+.said s { display: block; font-size: 14px; font-weight: 300; text-decoration: none; }
+.said b { font-weight: 650; color: var(--lip); }
+/* Certainty is the weight of the letters: live words are thin, settled ones bold. */
+#now { font-size: clamp(30px, 4.2vw, 58px); line-height: 1.08; letter-spacing: -.025em; min-height: 3.3em; max-width: 22ch;
+  padding: 14px 0 20px; font-weight: 250; overflow-wrap: break-word; transition: font-weight .28s ease-out; }
+#now.sure { font-weight: 750; }
+#now.hint { font-weight: 250; color: var(--soft); }
+#now.none { color: var(--soft); font-weight: 400; }
+
+.panel { background: var(--card); border-radius: 20px; padding: 18px 22px; margin-bottom: 14px; }
+.panel h2 { font-size: 14px; font-weight: 500; color: var(--soft); }
+#prompt { font-size: 27px; font-weight: 600; letter-spacing: -.015em; line-height: 1.2; margin: 4px 0 14px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+table { border-collapse: collapse; margin-top: 14px; }
+th, td { text-align: left; padding: 5px 28px 5px 0; font-weight: 400; }
+th { color: var(--soft); font-size: 13px; }
+td:nth-child(2) { font-weight: 700; }
+#phrases { width: 100%; min-height: 132px; resize: vertical; background: none; border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px; margin-top: 8px; columns: 2; }
+
+.plain { background: none; border: 1px solid var(--soft); border-radius: 99px; padding: 7px 16px; }
+.plain:hover { background: var(--card); }
+.main { background: var(--lip); color: #fff; border: 0; border-radius: 99px; padding: 12px 24px; font-weight: 650; min-width: 150px; }
+.main:hover { background: #A82A50; }
+.main:disabled { background: var(--soft); cursor: wait; }
+
+footer { padding: 0 28px 18px; }
+#trace { width: 100%; height: 92px; display: block; }
+#status { color: var(--soft); }
+#delays { margin-left: auto; color: var(--soft); }
+#delays b { color: var(--ink); font-weight: 650; }
+#problem { background: var(--ink); color: var(--paper); border-radius: 14px; padding: 12px 18px; margin: 0 28px 10px; }
+body > #problem { position: fixed; top: 76px; right: 0; max-width: 460px; z-index: 2; }
+
+@media (max-width: 820px) {
+  body { height: auto; min-height: 100dvh; }
+  main { grid-template-columns: 1fr; gap: 20px; }
+  #past { max-height: 30vh; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1>
+  <div class="choice" id="language" role="group" data-label="language">
+    <button data-value="tr">Türkçe</button><button data-value="en">English</button>
+  </div>
+  <div class="choice" id="task" role="group" data-label="task">
+    <button data-value="free" data-t="free"></button><button data-value="commands" data-t="commands"></button><button data-value="measure" data-t="measure"></button>
+  </div>
+</header>
+<div id="problem" role="alert" hidden></div>
+
+<main>
+  <aside>
+    <div class="view">
+      <video id="video" playsinline muted></video>
+      <p id="cover" data-t="cover"></p>
+      <figure id="mouth" hidden><canvas width="96" height="96" role="img" data-label="mouth"></canvas></figure>
+    </div>
+    <div class="settings">
+      <label><span><span data-t="live"></span><small data-t="liveNote"></small></span><input type="checkbox" id="live" checked></label>
+      <label><span><span data-t="final"></span><small data-t="finalNote"></small></span><input type="checkbox" id="final" checked></label>
+      <label><span><span data-t="manual"></span><small data-t="manualNote"></small></span><input type="checkbox" id="manual"></label>
+      <label><span><span data-t="pause"></span><small id="pauseValue"></small></span><input type="range" id="pause" min="0.4" max="1.5" step="0.1" value="0.7"></label>
+      <label><span data-t="camera"></span><select id="camera"></select></label>
+      <div><button class="plain" id="open" data-t="open"></button><input type="file" id="file" accept="video/*" hidden></div>
+    </div>
+  </aside>
+  <section>
+    <div id="past" aria-live="polite"></div>
+    <div class="panel" id="commandPanel" hidden>
+      <h2><label for="phrases" data-t="phrases"></label></h2>
+      <textarea id="phrases" spellcheck="false"></textarea>
+    </div>
+    <div class="panel" id="measurePanel" hidden>
+      <h2 data-t="readThis"></h2>
+      <div id="prompt"></div>
+      <div class="row">
+        <button class="plain" id="skip" data-t="skip"></button>
+        <button class="plain" id="clear" data-t="clear"></button>
+        <label class="row"><input type="checkbox" id="keep"><span data-t="keep"></span></label>
+      </div>
+      <table id="scores" hidden>
+        <thead><tr><th data-t="mode"></th><th data-t="correct"></th><th data-t="letters"></th><th data-t="delay"></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="now" class="hint"></div>
+  </section>
+</main>
+
+<footer>
+  <canvas id="trace" role="img" data-label="trace"></canvas>
+  <div class="row">
+    <button class="main" id="start" disabled></button>
+    <span id="status" role="status"></span>
+    <span id="delays"></span>
+  </div>
+</footer>
+
+<script>
+const TEXT = {
+  tr: { title: "Dudak okuma", language: "Okunan dil", task: "Ne yapılacak", free: "Serbest", commands: "Komutlar", measure: "Ölçüm",
+    cover: "Kamera kapalı", mouth: "Modelin gördüğü ağız görüntüsü", trace: "Dudak açıklığının izi",
+    live: "Canlı yazı", liveNote: "Konuşurken yazar, sonra düzeltir", final: "Cümle bitince düzelt", finalNote: "Daha doğru, biraz daha geç",
+    manual: "Boşluk tuşuyla konuş", manualNote: "Tuşa basılıyken okur", pause: "Cümleyi bitiren sessizlik", camera: "Kamera",
+    open: "Videodan oku", phrases: "Tanınacak komutlar, her satıra bir tane", readThis: "Bu cümleyi oku, sesli ya da sessiz",
+    skip: "Başka cümle", clear: "Sonuçları sil", keep: "Kayıtları bu bilgisayarda sakla (kişisel eğitim için)", mode: "Mod", correct: "Doğru kelime",
+    letters: "Doğru harf", delay: "Bekleme", startCamera: "Kamerayı aç", stop: "Durdur", loading: "Model yükleniyor…", ready: "Hazır",
+    waiting: "Konuşmanı bekliyor", reading: "Okuyor", noFace: "Yüz görünmüyor. Kameraya dön.", far: "Kameraya biraz yaklaş.",
+    hint: "Kamerayı aç ve konuş. Sesin kullanılmaz.", hintManual: "Boşluk tuşunu basılı tut ve konuş.", unknown: "Komut anlaşılamadı", liveRow: "Canlı", finalRow: "Cümle sonu",
+    afterFrame: "Canlı yazı", afterSentence: "Cümle sonu", sec: "sn", sentences: n => `${n} cümle`,
+    denied: "Kamera izni verilmedi. Tarayıcının adres çubuğundan bu sayfa için kameraya izin ver.", noCamera: "Kamera bulunamadı. Bir kamera bağla ya da bir videodan oku.",
+    lost: "Uygulama kapandı. Terminalden yeniden başlat ve sayfayı yenile.", no_model: "Bu dilin modeli henüz yok. python scripts/download_models.py ile indir.", slow: "Bilgisayar kamera hızına yetişemiyor; bazı kareler atlandı.",
+    needOne: "En az bir yazı türü açık kalmalı." },
+  en: { title: "Lip reading", language: "Language to read", task: "What to do", free: "Free speech", commands: "Commands", measure: "Measure",
+    cover: "Camera is off", mouth: "The mouth picture the model sees", trace: "Trace of the lip opening",
+    live: "Live text", liveNote: "Writes while you speak, then corrects", final: "Correct at sentence end", finalNote: "More accurate, a little later",
+    manual: "Hold space to talk", manualNote: "Reads while the key is down", pause: "Silence that ends a sentence", camera: "Camera",
+    open: "Read from a video", phrases: "Commands to recognise, one per line", readThis: "Read this sentence, aloud or silently",
+    skip: "Another sentence", clear: "Clear results", keep: "Keep recordings on this computer (for personal training)", mode: "Mode", correct: "Correct words",
+    letters: "Correct letters", delay: "Wait", startCamera: "Turn on camera", stop: "Stop", loading: "Loading the model…", ready: "Ready",
+    waiting: "Waiting for you to speak", reading: "Reading", noFace: "No face in view. Turn to the camera.", far: "Move a little closer.",
+    hint: "Turn on the camera and speak. Your voice is not used.", hintManual: "Hold the space bar and speak.", unknown: "Command not recognised", liveRow: "Live", finalRow: "Sentence end",
+    afterFrame: "Live text", afterSentence: "Sentence end", sec: "s", sentences: n => `${n} sentence${n === 1 ? "" : "s"}`,
+    denied: "Camera access was denied. Allow the camera for this page in the browser's address bar.", noCamera: "No camera found. Connect one, or read from a video.",
+    lost: "The app has closed. Start it again in the terminal and reload this page.", no_model: "There is no model for this language yet. Get it with python scripts/download_models.py", slow: "This computer cannot keep up with the camera; some frames were skipped.",
+    needOne: "Keep at least one kind of text on." },
+};
+const ui = navigator.language.startsWith("tr") ? "tr" : "en", T = TEXT[ui], $ = id => document.getElementById(id);
+document.documentElement.lang = ui; document.title = T.title;
+document.querySelectorAll("[data-t]").forEach(e => e.textContent = T[e.dataset.t]);
+document.querySelectorAll("[data-label]").forEach(e => e.setAttribute("aria-label", T[e.dataset.label]));
+
+const state = { language: null, task: "free", running: false, ready: false, face: true, speaking: false, file: false, prompt: "", prompts: {}, commands: {}, scores: [] };
+const video = $("video"), number = x => x.toLocaleString(ui, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+let socket, stream, trace = [], problemTimer;
+
+// The model writes capitals; sentences are easier to read in normal case
+function sentence(text) {
+  const lower = text.toLocaleLowerCase(state.language);
+  const fixed = state.language === "en" ? lower.replace(/\bi\b/g, "I") : lower;
+  return fixed.charAt(0).toLocaleUpperCase(state.language) + fixed.slice(1);
+}
+function problem(text, lasting) {
+  clearTimeout(problemTimer); $("problem").textContent = text; $("problem").hidden = !text;
+  if (text && !lasting) problemTimer = setTimeout(() => $("problem").hidden = true, 6000);
+}
+const tell = data => socket?.readyState === 1 && socket.send(JSON.stringify(data));
+function now(text, kind) {
+  const e = $("now"); e.textContent = text; e.className = kind;
+  e.style.fontSize = text.length > 110 ? "clamp(22px, 2.3vw, 30px)" : text.length > 60 ? "clamp(26px, 3.1vw, 42px)" : "";
+  e.style.maxWidth = text.length > 110 ? "44ch" : text.length > 60 ? "32ch" : "";
+}
+function hint() { now($("manual").checked ? T.hintManual : T.hint, "hint"); }
+function status() {
+  $("start").disabled = !state.ready; $("start").textContent = state.running ? T.stop : T.startCamera;
+  $("status").textContent = !state.ready ? T.loading : !state.running ? T.ready : !state.face ? T.noFace : state.far ? T.far : state.speaking ? T.reading : T.waiting;
+}
+
+function connect() {
+  socket = new WebSocket(`ws://${location.host}/live`); socket.binaryType = "blob";
+  socket.onmessage = async ({ data }) => {
+    if (typeof data !== "string") {
+      const picture = await createImageBitmap(data);
+      $("mouth").hidden = false; $("mouth").firstElementChild.getContext("2d").drawImage(picture, 0, 0); return;
+    }
+    const m = JSON.parse(data); HANDLE[m.type]?.(m);
+  };
+  socket.onclose = () => { halt(); state.ready = false; status(); $("status").textContent = ""; problem(T.lost, true); };
+}
+const HANDLE = {
+  hello(m) {
+    Object.assign(state, { prompts: m.prompts, commands: m.commands });
+    document.querySelectorAll("#language button").forEach(b => { b.disabled = !m.languages.includes(b.dataset.value); if (b.disabled) b.title = T.no_model; });
+    const wanted = m.languages.includes(ui) ? ui : m.languages[0];
+    if (wanted) setLanguage(wanted, wanted !== m.languages[0]); else problem(T.no_model, true);
+  },
+  loading() { state.ready = false; status(); },
+  ready(m) { state.ready = m.language === state.language; status(); },
+  lips(m) { state.face = m.opening !== null; state.far = m.far; state.speaking = m.speaking; trace.push(m.opening === null ? null : [m.opening, m.speaking]); status(); },
+  start() { now("…", ""); },
+  idle() { if ($("now").textContent === "…") hint(); },
+  draft(m) { if (state.speaking || $("now").className === "") now(sentence(m.text) || "…", ""); delay("live", m.delay); },
+  final(m) {
+    if (m.command !== undefined) { now(m.command ?? T.unknown, m.command ? "sure" : "none"); }
+    else if (m.text) { now(sentence(m.text), "sure"); }
+    else return hint();
+    delay("final", m.delay);
+    const line = document.createElement("div"); line.className = "said";
+    line.textContent = m.command !== undefined ? (m.command ?? `${T.unknown}: ${sentence(m.heard)}`) : sentence(m.text);
+    if (m.errors) { score(m); const s = document.createElement("s"); s.textContent = m.prompt; line.append(s); nextPrompt(); }
+    const past = $("past"); past.querySelector(".fresh")?.removeAttribute("hidden"); past.querySelector(".fresh")?.classList.remove("fresh");
+    line.classList.add("fresh"); line.hidden = true; past.append(line); past.scrollTop = past.scrollHeight;
+  },
+  slow() { problem(T.slow); },
+  error(m) { problem(T[m.text] ?? m.text, true); },
+};
+const delays = {};
+function delay(kind, seconds) {
+  delays[kind] = seconds; $("delays").innerHTML = "";
+  for (const [k, label] of [["live", T.afterFrame], ["final", T.afterSentence]]) if (delays[k] !== undefined) {
+    const b = document.createElement("b"); b.textContent = `${number(delays[k])} ${T.sec}`; $("delays").append(` ${label} `, b, " ");
+  }
+}
+
+// ---------------------------------------------------------------- frames
+const paper = document.createElement("canvas"); let lastTime = -1, clock = 0;
+async function grab(_, info) {
+  if (!state.running) return;
+  video.requestVideoFrameCallback(grab);
+  const t = info.mediaTime; if (t === lastTime || socket.bufferedAmount > 4e6) return; lastTime = t;
+  const scale = Math.min(1, 960 / video.videoWidth);
+  paper.width = Math.round(video.videoWidth * scale); paper.height = Math.round(video.videoHeight * scale);
+  paper.getContext("2d").drawImage(video, 0, 0, paper.width, paper.height);
+  const blob = await new Promise(done => paper.toBlob(done, "image/jpeg", 0.88));
+  const head = new DataView(new ArrayBuffer(8)); head.setFloat64(0, t, true);
+  if (blob && socket.readyState === 1) socket.send(new Blob([head.buffer, blob]));
+}
+async function begin(source) {
+  halt(); problem(""); tell({ type: "cancel" });
+  try {
+    if (source) { video.srcObject = null; video.src = URL.createObjectURL(source); state.file = true; }
+    else {
+      const id = $("camera").value;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, ...(id ? { deviceId: { exact: id } } : {}) } });
+      video.srcObject = stream; state.file = false; cameras();
+    }
+    video.classList.toggle("mirror", !source); await video.play();
+  } catch (e) { return problem(e.name === "NotAllowedError" ? T.denied : e.name === "NotFoundError" ? T.noCamera : e.message, true); }
+  state.running = true; lastTime = -1; $("cover").hidden = true; hint(); status(); video.requestVideoFrameCallback(grab);
+}
+function halt() {
+  state.running = false; video.pause(); stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null;
+  $("cover").hidden = false; $("mouth").hidden = true; state.speaking = false; status();
+}
+async function cameras() {
+  const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput"), chosen = $("camera").value;
+  $("camera").replaceChildren(...list.map((d, i) => new Option(d.label || `${T.camera} ${i + 1}`, d.deviceId))); if (chosen) $("camera").value = chosen;
+}
+video.onended = () => { if (state.file) { tell({ type: "talk", on: false }); setTimeout(halt, 300); } };
+
+// -------------------------------------------------------------- controls
+function press(group, value) { document.querySelectorAll(`#${group} button`).forEach(b => b.setAttribute("aria-pressed", b.dataset.value === value)); }
+function setLanguage(value, announce = true) {
+  state.language = value; press("language", value); $("phrases").value = (state.commands[value] ?? []).join("\n"); $("now").lang = $("past").lang = value;
+  state.scores = []; showScores(); if (announce) tell({ type: "settings", language: value }); setTask(state.task); hint();
+}
+function setTask(value) {
+  state.task = value; press("task", value); $("commandPanel").hidden = value !== "commands"; $("measurePanel").hidden = value !== "measure";
+  tell({ type: "settings", task: value, commands: phrases() }); if (value === "measure") nextPrompt();
+}
+const phrases = () => $("phrases").value.split("\n").map(s => s.trim()).filter(Boolean);
+function nextPrompt() {
+  const list = state.prompts[state.language] ?? []; if (!list.length) return;
+  let p; do p = list[Math.floor(Math.random() * list.length)]; while (p === state.prompt && list.length > 1);
+  state.prompt = p; $("prompt").textContent = p; tell({ type: "settings", prompt: p });
+}
+$("language").onclick = e => e.target.dataset.value && e.target.dataset.value !== state.language && setLanguage(e.target.dataset.value);
+$("task").onclick = e => e.target.dataset.value && setTask(e.target.dataset.value);
+$("start").onclick = () => state.running ? halt() : begin();
+$("camera").onchange = () => state.running && !state.file && begin();
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => { if (e.target.files[0]) begin(e.target.files[0]); e.target.value = ""; };
+$("phrases").onchange = () => tell({ type: "settings", commands: phrases() });
+$("skip").onclick = nextPrompt;
+$("clear").onclick = () => { state.scores = []; showScores(); };
+$("keep").onchange = e => tell({ type: "settings", keep: e.target.checked });
+for (const id of ["live", "final"]) $(id).onchange = e => {
+  if (!$("live").checked && !$("final").checked) { e.target.checked = true; return problem(T.needOne); }
+  tell({ type: "settings", [id]: e.target.checked });
+};
+$("manual").onchange = e => { tell({ type: "settings", manual: e.target.checked }); hint(); };
+$("pause").oninput = () => $("pauseValue").textContent = `${number(+$("pause").value)} ${T.sec}`; $("pause").oninput();
+$("pause").onchange = () => tell({ type: "settings", pause: +$("pause").value });
+for (const [event, on] of [["keydown", true], ["keyup", false]]) addEventListener(event, e => {
+  if (e.code !== "Space" || !$("manual").checked || !state.running || e.target.tagName === "TEXTAREA") return;
+  e.preventDefault(); if (!e.repeat) tell({ type: "talk", on });
+}, true);
+
+// ------------------------------------------------------------- measuring
+const percent = x => (Math.max(0, x) / 100).toLocaleString(ui, { style: "percent", maximumFractionDigits: 1 });
+function score(m) { state.scores.push(m); showScores(); }
+function showScores() {
+  const all = state.scores; $("scores").hidden = !all.length;
+  const words = all.reduce((n, m) => n + m.errors.final.words, 0) || 1;
+  const rows = [["draft", T.liveRow], ["final", T.finalRow]].filter(([k]) => k !== "draft" || all.some(m => m.live)).map(([k, label]) => {
+    const right = which => 100 * (1 - all.reduce((s, m) => s + m.errors[k][which] * m.errors[k].words, 0) / words);
+    const wait = k === "final" ? all.reduce((s, m) => s + m.delay, 0) / (all.length || 1) : delays.live;
+    return [label, percent(right("wer")), percent(right("cer")), wait === undefined ? "–" : `${number(wait)} ${T.sec}`];
+  });
+  $("scores").tBodies[0].replaceChildren(...rows.map(r => { const tr = document.createElement("tr"); tr.append(...r.map(c => Object.assign(document.createElement("td"), { textContent: c }))); return tr; }));
+  $("clear").textContent = all.length ? `${T.clear} (${T.sentences(all.length)})` : T.clear;
+}
+
+// ------------------------------------------------- the trace of the lips
+const line = $("trace"), css = getComputedStyle(document.documentElement);
+function draw() {
+  requestAnimationFrame(draw);
+  const w = line.clientWidth, h = line.clientHeight, d = devicePixelRatio;
+  if (line.width !== Math.round(w * d)) { line.width = Math.round(w * d); line.height = Math.round(h * d); }
+  const g = line.getContext("2d"), step = 5, n = Math.ceil(w / step) + 1; g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  trace = trace.slice(-n);
+  g.fillStyle = css.getPropertyValue("--line"); g.fillRect(0, h / 2 - .75, w, 1.5);
+  const x = i => w - (trace.length - 1 - i) * step, size = i => trace[i] ? Math.min(1, trace[i][0] * 1.5) * (h / 2 - 4) : 0;
+  for (let i = 0; i < trace.length;) {
+    if (!trace[i]) { i++; continue; }
+    const speaking = trace[i][1]; let j = i; while (j < trace.length && trace[j] && trace[j][1] === speaking) j++;
+    const end = Math.min(j, trace.length - 1);
+    g.beginPath(); g.moveTo(x(i), h / 2 - size(i));
+    for (let k = i + 1; k <= end; k++) g.lineTo(x(k), h / 2 - size(k));
+    for (let k = end; k >= i; k--) g.lineTo(x(k), h / 2 + size(k) * 1.15);
+    g.closePath(); g.fillStyle = css.getPropertyValue(speaking ? "--lip" : "--lip-pale"); g.fill(); i = j;
+  }
+}
+hint(); status(); draw(); cameras().catch(() => {}); connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# large or not ours to redistribute
+data/
+pretrained/
+runs/
+models/
+*.pth
+*.pt
+*.ckpt
+# personal recordings
+recordings/

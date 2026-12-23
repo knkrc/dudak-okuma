@@ -1,0 +1,12 @@
+Turn on the lights
+Turn off the lights
+Play the music
+Stop the music
+Volume up
+Volume down
+I need help
+I want some water
+Yes please
+No thank you
+Call me back
+Good morning everyone

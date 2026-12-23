@@ -1,0 +1,12 @@
+Işığı aç
+Işığı kapat
+Müziği başlat
+Müziği durdur
+Sesi aç
+Sesi kapat
+Yardım et
+Su istiyorum
+Evet
+Hayır
+Teşekkür ederim
+Beni ara
