@@ -1,10 +1,10 @@
-"""Measure real training speed of the Auto-AVSR base lip-reading model.
+"""Measure the training speed of the model on this GPU.
 
-Uses the original model code with random mouth crops, so no dataset is needed.
-Clip lengths vary from step to step, as in real training. Data loading is NOT
-included: the result is the upper bound set by the GPU.
+Uses random mouth crops, so no dataset is needed. Clip lengths vary from step
+to step, as in real training. Data loading is NOT included: the result is the
+upper bound set by the GPU. Close games, renders and other models first.
 
-    python bench/train_speed.py --reference <path to a clone of mpc001/auto_avsr>
+    python bench/train_speed.py
 
 Every setting runs for a fixed time (--seconds), so the script always ends.
 """
@@ -14,8 +14,12 @@ import random
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from dudakoku.model import LipReader  # noqa: E402
 
 # TR-LRS v3 training split: 207.8 h at 25 fps
 EPOCH_FRAMES = int(207.8 * 3600 * 25)
@@ -38,7 +42,7 @@ def make_batch(rng, max_frames, device):
     clip = int(min(250, max(13, rng.lognormvariate(4.3, 0.55))))
     clips = min(64, max(1, max_frames // clip))
     lengths = torch.tensor([clip] + [rng.randint(int(clip * 0.9), clip) for _ in range(clips - 1)])
-    x = torch.randn(clips, clip, 1, CROP, CROP, device=device)
+    x = torch.randn(clips, clip, CROP, CROP, device=device)
     y = torch.randint(1, VOCAB - 1, (clips, max(2, clip // 25 * 4)), device=device)
     return x, lengths.to(device), y, int(lengths.sum())
 
@@ -52,7 +56,7 @@ def run(model, optimizer, max_frames, dtype, device, warmup, seconds):
     while True:
         x, lengths, y, n = make_batch(rng, max_frames, device)
         with torch.autocast("cuda", dtype=dtype):
-            loss = model(x, lengths, y)[0]
+            loss = model(x, lengths, y)["loss"]
         scaler.scale(loss).backward()
         scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
@@ -89,7 +93,6 @@ def run(model, optimizer, max_frames, dtype, device, warmup, seconds):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--reference", required=True)
     parser.add_argument("--frames", type=int, nargs="+", default=[600, 900])
     parser.add_argument("--dtype", default="bfloat16")
     parser.add_argument("--warmup", type=int, default=5)
@@ -98,9 +101,6 @@ def main():
                         help="VRAM left for the CUDA context and other programs")
     args = parser.parse_args()
 
-    sys.path.insert(0, args.reference)
-    from espnet.nets.pytorch_backend.e2e_asr_conformer import E2E
-
     # Windows silently spills into system RAM when VRAM runs out, which looks
     # like a very slow GPU. Set a limit so that it fails with out-of-memory.
     free, total = free_vram_gb()
@@ -108,7 +108,7 @@ def main():
     torch.cuda.set_per_process_memory_fraction(limit / total)
     print(f"{torch.cuda.get_device_name()} | free {free:.1f} of {total:.1f} GB | limit {limit:.1f} GB", flush=True)
 
-    model = E2E(VOCAB, "video").to("cuda").train()
+    model = LipReader(VOCAB).to("cuda").train()
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, betas=(0.9, 0.98), weight_decay=0.03)
     print(f"parameters: {sum(p.numel() for p in model.parameters()) / 1e6:.0f}M | torch {torch.__version__}", flush=True)
 
