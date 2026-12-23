@@ -59,6 +59,15 @@ def claim_gpu(reserve_gb, need_gb=8.0):
     torch.cuda.set_per_process_memory_fraction(limit / total)
 
 
+def stay_awake():
+    """Keep Windows from going to sleep while this process runs. The screen may turn off."""
+    if os.name == "nt":
+        import ctypes
+        continuous, system_required = 0x80000000, 0x00000001
+        if not ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint(continuous | system_required)):
+            print("warning: could not prevent sleep", flush=True)
+
+
 class Average:
     """Slow-moving average of the weights, kept in system memory."""
 
@@ -118,6 +127,7 @@ def main():
     last, stop_file = run / "last.pt", run / "STOP"
     stop_file.unlink(missing_ok=True)
     device, dtype = args.device, torch.bfloat16
+    stay_awake()
     if device == "cuda":
         claim_gpu(args.reserve_gb)
         torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = True
