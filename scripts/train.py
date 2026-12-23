@@ -40,7 +40,7 @@ def options():
     p.add_argument("--warmup", type=int, default=1500)
     p.add_argument("--weight-decay", type=float, default=0.03)
     p.add_argument("--ctc-weight", type=float, default=0.3)
-    p.add_argument("--workers", type=int, default=3)
+    p.add_argument("--workers", type=int, default=1, help="each prepares about 6000 frames/s and takes 0.6 GB of RAM")
     p.add_argument("--validate-every", type=int, default=2500, help="updates")
     p.add_argument("--save-minutes", type=float, default=20)
     p.add_argument("--max-updates", type=int, default=0, help="stop early (short trials)")
@@ -89,6 +89,14 @@ class Average:
             else:
                 self.state[k].copy_(v)
 
+    @torch.no_grad()
+    def swap(self, model):
+        """Exchange the model's weights and the average. Needs no memory for a second copy."""
+        for k, v in model.state_dict().items():
+            current = v.detach().cpu().clone()
+            v.copy_(self.state[k])
+            self.state[k] = current
+
 
 def save(path, data):
     temporary = path.with_suffix(".tmp")
@@ -99,8 +107,7 @@ def save(path, data):
 @torch.no_grad()
 def validate(model, average, loader, device, dtype, tokenizer):
     """Loss and greedy CTC error rates of the averaged weights."""
-    current = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
-    model.load_state_dict(average.state)
+    average.swap(model)
     model.eval()
     sums, refs, hyps, n = {}, [], [], 0
     for batch in loader:
@@ -116,7 +123,7 @@ def validate(model, average, loader, device, dtype, tokenizer):
         for k, v in out.items():
             sums[k] = sums.get(k, 0) + v.item() * len(refs[n:])
         n = len(refs)
-    model.load_state_dict(current)
+    average.swap(model)
     model.train()
     examples = [{"ref": refs[i], "hyp": hyps[i]} for i in range(0, n, max(1, n // 6))][:6]
     return {**{k: v / n for k, v in sums.items()}, **error_rates(refs, hyps)}, examples
