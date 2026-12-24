@@ -70,6 +70,17 @@ def stay_awake():
             print("warning: could not prevent sleep", flush=True)
 
 
+def trim_memory(*_):
+    """Give RAM that was only needed to start (library code, the loaded state) back to Windows.
+
+    Pages that are still in use come back by themselves, so call this rarely.
+    """
+    if os.name == "nt":
+        import ctypes
+        everything = ctypes.c_size_t(-1)
+        ctypes.windll.kernel32.SetProcessWorkingSetSize(ctypes.c_void_p(-1), everything, everything)
+
+
 class Average:
     """Slow-moving average of the weights, kept in system memory."""
 
@@ -160,7 +171,8 @@ def main():
     def loader(dataset, sampler, workers):
         return torch.utils.data.DataLoader(dataset, batch_sampler=sampler, num_workers=workers,
                                            collate_fn=collate, pin_memory=device == "cuda",
-                                           prefetch_factor=6 if workers else None)
+                                           prefetch_factor=6 if workers else None,
+                                           worker_init_fn=trim_memory)
 
     val_loader = loader(val, Batches(val.frames, args.frames, shuffle=False), 0)
 
@@ -191,6 +203,7 @@ def main():
             average.state[k].copy_(v)
         step, epoch, position, best = state["step"], state["epoch"], state["position"], state["best"]
         del state
+        trim_memory()
     log("start", step=step, epoch=epoch, total_updates=total, updates_per_epoch=updates_per_epoch,
         clips=len(train), args=vars(args))
 
@@ -217,6 +230,7 @@ def main():
     signal.signal(signal.SIGINT, lambda *_: stop.update(now=True))
     began = saved = window = time.time()
     seen, sums, count, skipped = 0, {}, 0, 0
+    settled = step + 30  # by then the GPU libraries are loaded
     while step < total and not stop["now"]:
         batches.set(epoch, position)
         pending = 0
@@ -243,6 +257,8 @@ def main():
             optimizer.zero_grad(set_to_none=True)
             step += 1
             average.update(model, step)
+            if step == settled:
+                trim_memory()
 
             if step % 100 == 0:
                 now = time.time()
@@ -259,7 +275,8 @@ def main():
                 if values["wer"] < best:
                     best = values["wer"]
                     save(run / "best.pt", {k: v.half() if v.is_floating_point() else v
-                                           for k, v in average.state.items()})
+                                                              for k, v in average.state.items()})
+                trim_memory()
                 window = time.time()
             if time.time() - saved > args.save_minutes * 60:
                 checkpoint()
