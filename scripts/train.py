@@ -178,13 +178,17 @@ def main():
     step = epoch = position = 0
     best = float("inf")
     if last.exists():
-        state = torch.load(last, map_location="cpu", weights_only=True)
+        # On the GPU everything is copied out, so the 4 GB file can be read in place instead of
+        # into RAM. On the CPU the optimizer keeps the loaded tensors, and Windows does not
+        # replace a file that is still open.
+        state = torch.load(last, map_location="cpu", weights_only=True, mmap=device == "cuda")
         for key in ("epochs", "frames", "accumulate"):
             if state["args"][key] != vars(args)[key]:
                 sys.exit(f"--{key} was {state['args'][key]} when this run started; keep it, or use a new --run name.")
         model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
-        average.state = state["average"]
+        for k, v in state["average"].items():
+            average.state[k].copy_(v)
         step, epoch, position, best = state["step"], state["epoch"], state["position"], state["best"]
         del state
     log("start", step=step, epoch=epoch, total_updates=total, updates_per_epoch=updates_per_epoch,
